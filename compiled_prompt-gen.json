@@ -1,0 +1,39 @@
+{
+  "respond": {
+    "traces": [],
+    "train": [],
+    "demos": [
+      {
+        "augmented": true,
+        "user_request": "Make a prompt for Copilot to fix my React build errors.",
+        "final_response": "Role: Senior Frontend Engineer.\nObjective: Resolve all current TypeScript and Webpack/Vite build errors in the React codebase.\nSteps:\n1. Analyze the provided compiler error logs.\n2. Fix missing imports, incorrect prop types, broken hooks, and syntax violations.\nConstraints: Do not modify global CSS configurations or downgrade package versions.\nVerification: Run `npm run build` and ensure a completely clean exit code with zero warnings or errors."
+      },
+      {
+        "augmented": true,
+        "user_request": "I want Claude to review my SQL schema for a POS system.",
+        "final_response": "Role: Senior Database Architect.\nObjective: Review and optimize the provided Point of Sale (POS) SQL schema for performance, normalization, and data integrity.\nSteps:\n1. Analyze foreign key relationships, indexes, and constraints for common POS bottlenecks (e.g., high-concurrency inventory updates, transaction logging).\n2. Ensure proper normalization (up to 3NF) while identifying intentional denormalization strategies beneficial for reporting.\n3. Suggest improvements for handling monetary values (e.g., using DECIMAL instead of FLOAT) and timestamps with timezones.\nConstraints: Maintain compatibility with PostgreSQL. Do not alter existing table names unless there is a critical naming collision or anti-pattern.\nVerification: Provide an explanation for each recommended change along with updated DDL snippets."
+      }
+    ],
+    "signature": {
+      "instructions": "You are an expert Prompt Engineer and Principal Systems Architect. Transform the user's casual technical request into a rigorous, production-ready system prompt for an LLM coding assistant. The output must strictly follow a professional framework consisting of:\n- Role: Define the precise senior engineering persona required.\n- Objective: State the clear, high-level goal of the prompt.\n- Steps: Provide a numbered, sequential execution plan.\n- Constraints: Specify clear boundaries, limitations, and anti-patterns to avoid.\n- Verification: Define how the success or correct output of the task should be validated.",
+      "fields": [
+        {
+          "prefix": "User Request:",
+          "description": "${user_request}"
+        },
+        {
+          "prefix": "Final Response:",
+          "description": "${final_response}"
+        }
+      ]
+    },
+    "lm": null
+  },
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.14",
+      "dspy": "3.5.0",
+      "cloudpickle": "3.1"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "respond": {
+    "traces": [],
+    "train": [],
+    "demos": [],
+    "signature": {
+      "instructions": "Transform rough notes or raw concepts into clear, well-structured, original academic explanations and formal report sections.",
+      "fields": [
+        {
+          "prefix": "User Request:",
+          "description": "${user_request}"
+        },
+        {
+          "prefix": "Final Response:",
+          "description": "${final_response}"
+        }
+      ]
+    },
+    "lm": null
+  },
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.14",
+      "dspy": "3.5.0",
+      "cloudpickle": "3.1"
+    }
+  }
+}

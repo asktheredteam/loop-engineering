@@ -1,0 +1,28 @@
+{
+  "respond": {
+    "traces": [],
+    "train": [],
+    "demos": [],
+    "signature": {
+      "instructions": "Provide production-grade software engineering and AWS cloud architecture solutions with exact CLI commands, configs, and trade-offs.",
+      "fields": [
+        {
+          "prefix": "User Request:",
+          "description": "${user_request}"
+        },
+        {
+          "prefix": "Final Response:",
+          "description": "${final_response}"
+        }
+      ]
+    },
+    "lm": null
+  },
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.14",
+      "dspy": "3.5.0",
+      "cloudpickle": "3.1"
+    }
+  }
+}
