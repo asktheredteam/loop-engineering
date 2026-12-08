@@ -9,18 +9,18 @@ def ex(inp: str, out: str) -> dspy.Example:
 # 1. PROMPT GENERATOR (Rough 1-sentence ideas -> Constraint-heavy agent prompts)
 # ==============================================================================
 class PromptGenSig(dspy.Signature):
-    """Transform rough user ideas into structured, constraint-heavy prompts for coding agents like Copilot or Claude."""
+    """Transform rough user ideas into rigorous, production-ready Markdown system prompts for coding agents and LLMs."""
     user_request: str = dspy.InputField()
     final_response: str = dspy.OutputField()
 
 
 class PromptGenJudge(dspy.Signature):
-    """Evaluate if the generated prompt is structured, unambiguous, and includes verification rules."""
+    """Evaluate if the generated prompt follows the 5-part Markdown spec with domain traps and verification checks."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    has_structured_sections: bool = dspy.OutputField(desc="True if organized into clear sections like Role, Objective, Constraints, and Verification.")
-    enforces_constraints: bool = dspy.OutputField(desc="True if it specifies concrete negative constraints (what to avoid) and edge cases.")
-    includes_verification: bool = dspy.OutputField(desc="True if it defines a concrete test or verification criterion for completion.")
+    has_five_markdown_sections: bool = dspy.OutputField(desc="True if it uses # Role, # Objective, # Steps, # Constraints, and # Verification.")
+    catches_technical_edge_cases: bool = dspy.OutputField(desc="True if it explicitly warns against common API pitfalls, silent failures, or naive shortcuts.")
+    includes_concrete_verification: bool = dspy.OutputField(desc="True if # Verification defines observable tests, console checks, or edge-case dry runs.")
 
 
 PROMPT_GEN_PRESET = {
@@ -29,29 +29,29 @@ PROMPT_GEN_PRESET = {
     "trainset": [
         ex(
             "Make a prompt for Copilot to fix my React build errors.",
-            "Role: Senior React/TypeScript Engineer.\nObjective: Diagnose and resolve all build and type errors in this workspace.\nSteps:\n1. Run `npm run build` and capture the full compiler output.\n2. Fix root causes in source files without disabling TypeScript strict checks or using `any`.\nConstraints: Do not modify package versions unless required by peer dependency conflicts.\nVerification: Re-run `npm run build` until it exits with code 0 and zero warnings."
+            "# Role\nYou are a Senior React/TypeScript Engineer.\n\n# Objective\nDiagnose and resolve all build and strict type errors in the workspace.\n\n# Steps\n1. Run `npm run build` and capture the full compiler output.\n2. Trace root causes in source files and fix type mismatches properly.\n3. Re-run `npm run build` to confirm zero errors.\n\n# Constraints\n- Do not bypass TypeScript using `@ts-ignore`, `@ts-expect-error`, or `any`.\n- Do not modify dependency versions unless peer conflicts block compilation.\n\n# Verification\n- Confirm `npm run build` exits with code 0 and zero warnings."
         ),
         ex(
-            "I want Claude to review my SQL schema for a POS system.",
-            "Role: Database Architect.\nObjective: Audit the attached POS SQL schema for normalization, indexing, and data integrity.\nDeliverables:\n1. List missing foreign keys, cascade rules, and race-condition risks on inventory stock.\n2. Provide exact `ALTER TABLE` and `CREATE INDEX` statements for high-frequency queries.\nConstraints: Do not rewrite unaffected tables; keep column names identical.\nVerification: Confirm every query path uses an index and decimal types are used for currency."
+            "Make a prompt to fix a floaty bouncing ball in Blender and set all keyframes to Bezier via Python.",
+            "# Role\nYou are a Senior Technical Animator and Blender Python (bpy) Engineer experienced with the 12 principles of animation, Graph Editor F-curves, and Blender 4.4+/5.x Slotted Actions.\n\n# Objective\nDiagnose why a bouncing-ball animation looks floaty at ground contact and provide a safe `bpy` script that sets keyframes to Bezier while keeping ground impacts sharp.\n\n# Steps\n1. Diagnose ease-in/ease-out rounding on ground contact keys, flat apex handles, and decreasing bounce timing/height.\n2. Provide a Text Editor script using `bpy_extras.anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)` to iterate `bag.fcurves`.\n3. Set keyframes to `'BEZIER'` and shape Z-location impact handles to `'FREE'` or `'VECTOR'` so velocity peaks at ground contact.\n\n# Constraints\n- Use the data API (`bag.fcurves`), never context-dependent `bpy.ops.graph.*` calls or legacy `action.fcurves`.\n- Warn explicitly that setting all keys to smooth Bezier without shaping impact handles causes floatiness.\n\n# Verification\n- Run on an object without animation data to confirm graceful exit without `AttributeError`.\n- Inspect the Z-location curve in Graph Editor for rounded apex arcs and sharp V-shaped ground impacts."
         ),
         ex(
             "Write a prompt to generate a Bash script that backs up MySQL.",
-            "Role: Linux Systems Engineer.\nObjective: Write a production-safe Bash backup script for MySQL 8.\nRequirements:\n1. Use `mysqldump --single-transaction` and compress output with `gzip` timestamped filenames.\n2. Read credentials from `~/.my.cnf` rather than CLI flags.\nConstraints: Exit immediately on any error (`set -euo pipefail`); retain only the last 7 daily backups.\nVerification: Include a dry-run flag (`--dry-run`) and a restore test command."
+            "# Role\nYou are a Senior Linux Systems & Database Engineer.\n\n# Objective\nWrite a production-safe Bash backup script for MySQL 8.\n\n# Steps\n1. Dump databases with `mysqldump --single-transaction --routines --triggers` and pipe to `gzip` with ISO timestamps.\n2. Read credentials from `~/.my.cnf` with `0600` permissions.\n3. Prune backups older than 7 days using `find -mtime +7 -delete`.\n\n# Constraints\n- Start with `set -euo pipefail` so partial dumps fail loudly.\n- Never pass passwords on the CLI (`-p$PASS`), which exposes them in `ps aux`.\n\n# Verification\n- Run with `--dry-run` and test restoring the compressed archive into a temporary verification database."
         ),
         ex(
-            "Ask an agent to refactor a messy Python file into modules.",
-            "Role: Python Software Architect.\nObjective: Split the target monolith script into cohesive, single-responsibility modules.\nSteps:\n1. Separate configuration, data models, I/O operations, and business logic.\n2. Preserve all existing public function signatures and CLI arguments.\nConstraints: Introduce zero new third-party dependencies.\nVerification: Run existing unit tests and verify imports work cleanly from the entry point."
+            "I want Claude to review my SQL schema for a POS system.",
+            "# Role\nYou are a Principal Database Architect.\n\n# Objective\nAudit the POS SQL schema for normalization, concurrency safety, and indexing.\n\n# Steps\n1. Inspect foreign keys, `ON DELETE` rules, and stock-decrement race conditions.\n2. Output exact `ALTER TABLE` and `CREATE INDEX` statements for high-frequency queries.\n\n# Constraints\n- Preserve existing table and column names.\n- Flag any `FLOAT`/`DOUBLE` currency columns and replace with `DECIMAL(12,2)`.\n\n# Verification\n- Verify every `JOIN` and `WHERE` predicate maps to an index using `EXPLAIN`."
         ),
     ],
     "valset": [
         ex(
             "Prompt for Copilot to add JWT auth to my Express API.",
-            "Role: Backend Security Engineer.\nObjective: Implement stateless JWT access/refresh authentication in the Express API.\nSteps:\n1. Add middleware verifying Bearer tokens and attaching `req.user`.\n2. Hash passwords with `bcrypt` (cost >= 12) and store secrets in `.env`.\nConstraints: Never log tokens or secrets; return uniform 401 responses on invalid credentials.\nVerification: Test protected routes with valid, expired, and missing tokens via `curl`."
+            "# Role\nYou are a Senior Backend Security Engineer.\n\n# Objective\nImplement stateless JWT access/refresh authentication in the Express API.\n\n# Steps\n1. Add middleware verifying Bearer tokens and attaching `req.user`.\n2. Hash passwords with `bcrypt` (cost >= 12) and load secrets from `.env`.\n\n# Constraints\n- Never log tokens or secrets; return uniform 401 responses on invalid credentials.\n- Explicitly pin allowed JWT algorithms (`algorithms: ['HS256']`) to prevent `alg: none` confusion.\n\n# Verification\n- Test protected endpoints with valid, expired, and tampered tokens via `curl`."
         ),
         ex(
             "Prompt to make Claude summarize a dense research paper for my notes.",
-            "Role: Technical Research Analyst.\nObjective: Extract a structured engineering summary from the provided paper.\nFormat:\n- Core Problem & Hypothesis (2 sentences)\n- Methodology & Architecture (bullet points)\n- Quantitative Results & Limitations\nConstraints: Quote exact metrics; flag any unverified claims.\nVerification: Ensure every section maps directly to evidence in the source text."
+            "# Role\nYou are a Technical Research Analyst.\n\n# Objective\nExtract a structured engineering synthesis from the attached paper.\n\n# Steps\n1. Summarize Core Problem, Architecture/Methodology, Quantitative Benchmarks, and Limitations.\n\n# Constraints\n- Quote exact metrics and dataset sizes; flag any unverified claims.\n- Avoid generic filler introductions.\n\n# Verification\n- Confirm every technical claim maps directly to a section or table in the source paper."
         ),
     ],
 }
@@ -214,21 +214,21 @@ SOFT_CLOUD_PRESET = {
 
 
 # ==============================================================================
-# 5. 3D ANIMATION & VIDEO EDITING (Blender Python API, Graph Editor, Grading)
+# 5. 3D ANIMATION & VIDEO EDITING (Blender 4.4+/5.x bpy API, Graph Editor, Grading)
 # ==============================================================================
 class AnimVideoSig(dspy.Signature):
-    """Provide actionable 3D animation, Blender Python API (`bpy`), rigging/physics, and video editing/color-grading workflows."""
+    """Provide actionable 3D animation, Blender 4.4+/5.x Python API (`bpy`) using Slotted Actions, Graph Editor curve shaping, and video post-production workflows."""
     user_request: str = dspy.InputField()
     final_response: str = dspy.OutputField()
 
 
 class AnimVideoJudge(dspy.Signature):
-    """Evaluate technical precision in Blender/bpy, animation principles, and video post-production workflows."""
+    """Evaluate Blender 4.4+/5.x API compatibility, animation physics principles, and directness."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    gives_exact_tool_or_bpy_api: bool = dspy.OutputField(desc="True if it gives exact Blender hotkeys, Graph Editor settings, or valid `bpy` code.")
-    applies_artistic_principles: bool = dspy.OutputField(desc="True if it addresses timing, weight, easing, or color-grading workflow accurately.")
-    is_concise_and_clear: bool = dspy.OutputField(desc="True if steps are directly executable without filler.")
+    uses_modern_blender_slot_api: bool = dspy.OutputField(desc="True if Python code uses `anim_utils.action_get_channelbag_for_slot` (or checks slot API) rather than deprecated `action.fcurves`.")
+    applies_physics_and_curve_shaping: bool = dspy.OutputField(desc="True if it addresses handle types (FREE/VECTOR/BEZIER), timing/spacing, or color-grading scopes accurately.")
+    is_direct_and_executable: bool = dspy.OutputField(desc="True if code is valid, self-contained, and free of conversational filler.")
 
 
 ANIM_VIDEO_PRESET = {
@@ -236,30 +236,30 @@ ANIM_VIDEO_PRESET = {
     "judge": AnimVideoJudge,
     "trainset": [
         ex(
+            "My ball bounce in Blender looks floaty when it hits the ground and I want a python snippet to set all keyframes to bezier.",
+            "Floatiness comes from ground contact keys easing in and out instead of hitting at peak velocity. Setting keys to Bezier alone keeps handles rounded unless you also shape the Z-location handles:\n\n```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nad = bpy.context.object.animation_data\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\n\nfor fc in bag.fcurves:\n    for k in fc.keyframe_points:\n        k.interpolation = 'BEZIER'\n    fc.update()\n\nfc = bag.fcurves.find(\"location\", index=2)\nkeys = fc.keyframe_points\nfor k in keys:\n    k.handle_left_type = k.handle_right_type = 'FREE'\n\nfor a, b in zip(keys, keys[1:]):\n    x0, y0 = a.co\n    x1, y1 = b.co\n    dx, dy = (x1 - x0) / 3, y1 - y0\n    if dy < 0:   # falling: hang at apex, hit fast\n        a.handle_right = (x0 + dx, y0)\n        b.handle_left = (x1 - dx, y1 - 2 * dy / 3)\n    else:        # rising: rebound fast, slow at apex\n        a.handle_right = (x0 + dx, y0 + 2 * dy / 3)\n        b.handle_left = (x1 - dx, y1)\nfc.update()\n```\nAt 24 fps, keep a 1 m drop around 11 frames and shorten both height and frame duration on each successive bounce."
+        ),
+        ex(
             "How do I insert a location keyframe on the active object at frame 1 and frame 24 using Blender's Python API?",
             "```python\nimport bpy\n\nobj = bpy.context.active_object\nobj.location = (0.0, 0.0, 0.0)\nobj.keyframe_insert(data_path=\"location\", frame=1)\n\nobj.location = (5.0, 0.0, 2.0)\nobj.keyframe_insert(data_path=\"location\", frame=24)\n```"
         ),
         ex(
-            "My bouncing ball animation in Blender looks floaty at the bottom of the bounce.",
-            "**Fix in Graph Editor:** Select the Z-Location curve at the impact frame, press `V` and set handle type to **Vector** (or **Free**) so the incoming and outgoing slopes form a sharp V-shape instead of a rounded ease-in/ease-out.\n**Secondary Polish:** Add 1 frame of squash (`Scale Z = 0.75, X/Y = 1.15`) on impact and stretch (`Scale Z = 1.25, X/Y = 0.88`) 1 frame before/after."
-        ),
-        ex(
             "How do I render a headless Blender animation from the Linux terminal as an MP4?",
-            "Run Blender in background mode (`-b`) targeting your scene and output format:\n```bash\nblender -b scene.blend -o //render_output_ -F FFMPEG -a\n```\n*(Tip: For long renders, set `-F PNG` to render an image sequence first so a crash doesn't corrupt the entire video file, then encode to MP4.)*"
+            "Run Blender in background mode (`-b`) targeting your scene and FFmpeg output:\n```bash\nblender -b scene.blend -o //render_output_ -F FFMPEG -a\n```\n*(Tip: For long renders, render an image sequence with `-F PNG` first so a crash doesn't corrupt the entire video file.)*"
         ),
         ex(
-            "What is the proper order of operations when color grading flat/log footage in a desktop video editor?",
-            "**Order of Operations:**\n1. **Exposure & Contrast:** Balance shadows (`Lift`), midtones (`Gamma`), and highlights (`Gain`) using Waveform/Parade scopes so highlights stay below 100 IRE.\n2. **White Balance:** Neutralize skin tones and grays using Temperature/Tint before applying creative looks.\n3. **Creative LUT / Saturation:** Apply LUTs or split-toning last, dialing intensity down to 40–70% so skin tones stay natural."
+            "What is the proper order of operations when color grading log footage in a desktop video editor?",
+            "1. **Exposure & Contrast:** Balance shadows (`Lift`), midtones (`Gamma`), and highlights (`Gain`) using Waveform/Parade scopes so highlights stay below 100 IRE.\n2. **White Balance:** Neutralize skin tones and neutral grays using Temperature/Tint before creative looks.\n3. **Creative LUT / Saturation:** Apply LUTs last at 40–70% intensity so skin tones remain natural."
         ),
     ],
     "valset": [
         ex(
-            "How do I set all F-curve keyframes of an object to Bezier interpolation via `bpy`?",
-            "```python\nimport bpy\n\nobj = bpy.context.active_object\nif obj.animation_data and obj.animation_data.action:\n    for fcurve in obj.animation_data.action.fcurves:\n        for kp in fcurve.keyframe_points:\n            kp.interpolation = 'BEZIER'\n```"
+            "How do I set all F-curve keyframes of an object to Bezier interpolation via `bpy` in Blender 5?",
+            "```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nad = bpy.context.active_object.animation_data\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\nfor fc in bag.fcurves:\n    for kp in fc.keyframe_points:\n        kp.interpolation = 'BEZIER'\n    fc.update()\n```"
         ),
         ex(
             "How do I add punchy weight to a character jump in Blender?",
-            "**Timing & Posing:** Hold an **anticipation crouch** for 4–6 frames before takeoff, launch quickly with extended limbs, add a 3-frame **hang-time ease** at the apex (`Graph Editor` flat Bezier handles), and compress into a deep follow-through landing pose over 4 frames before recovering."
+            "Hold an **anticipation crouch** for 4–6 frames before takeoff, launch quickly with extended limbs, add a 3-frame **hang-time ease** at the apex (flat Bezier handles in Graph Editor), and compress into a deep follow-through landing pose over 4 frames before recovering."
         ),
     ],
 }
