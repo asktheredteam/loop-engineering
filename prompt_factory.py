@@ -28,6 +28,35 @@ def load_dotenv():
                 os.environ["GEMINI_API_KEY"] = value
 
 
+def regenerate_prompt_markdown():
+    sections = []
+    for preset_name in PRESETS:
+        json_path = Path(f"compiled_{preset_name}.json")
+        if not json_path.is_file():
+            continue
+
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+        prompt = "\n".join(
+            line.rstrip()
+            for line in data["respond"]["signature"]["instructions"].splitlines()
+        ).strip()
+        validation = data.get("metadata", {}).get("validation", {})
+        score_line = (
+            f"Validation score: {validation['score']:.2f}%\n\n"
+            if "score" in validation
+            else ""
+        )
+        sections.append(
+            f"## Preset: `{preset_name}`\n\n"
+            f"{score_line}```text\n{prompt}\n```\n"
+        )
+
+    Path("compiled_prompts.md").write_text(
+        "# Compiled Prompts\n\n" + "\n".join(sections),
+        encoding="utf-8",
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description="DSPy Multi-Domain Prompt Factory")
     parser.add_argument(
@@ -56,6 +85,7 @@ def main():
         "gemini/gemini-3.5-flash-lite",
         api_key=api_key,
         temperature=0.3,
+        num_retries=8,
     )
     dspy.configure(lm=lm)
 
@@ -113,23 +143,47 @@ def main():
         minibatch=False,
     )
 
+    criterion_count = len(rubric_fields) * len(valset)
+    passed_criteria = 0
+    for example in valset:
+        prediction = compiled(user_request=example.user_request)
+        verdict = rubric_metric(example, prediction)
+        passed_criteria += round(verdict * len(rubric_fields))
+
+    validation_score = 100.0 * passed_criteria / criterion_count
+    print(
+        f"[+] Validation score for '{args.preset}': {validation_score:.2f}% "
+        f"({passed_criteria}/{criterion_count} rubric criteria across {len(valset)} examples)"
+    )
+    if validation_score < 95.0:
+        print("[!] Validation is below 95%; inspect the latest judge and generation traces:")
+        lm.inspect_history(n=4)
+
     json_path = f"compiled_{args.preset}.json"
     compiled.save(json_path)
 
-    with open(json_path) as f:
-        data = json.load(f)
+    data = json.loads(Path(json_path).read_text(encoding="utf-8"))
+    data.setdefault("metadata", {})["validation"] = {
+        "score": validation_score,
+        "passed_criteria": passed_criteria,
+        "criterion_count": criterion_count,
+        "trainset_size": len(trainset),
+        "valset_size": len(valset),
+    }
+    Path(json_path).write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
     winning_prompt = data["respond"]["signature"]["instructions"]
-
-    with open("compiled_prompts.md", "a", encoding="utf-8") as md:
-        md.write(f"\n## Preset: `{args.preset}`\n\n```text\n{winning_prompt}\n```\n")
+    regenerate_prompt_markdown()
 
     print("\n================ WINNING SYSTEM PROMPT ================\n")
     print(winning_prompt)
     print("\n========================================================")
     print(
         f"[+] Saved JSON to {json_path} "
-        "and appended prompt to compiled_prompts.md\n"
+        "and regenerated compiled_prompts.md\n"
     )
 
 

@@ -9,18 +9,18 @@ def ex(inp: str, out: str) -> dspy.Example:
 # 1. PROMPT GENERATOR (Rough 1-sentence ideas -> Constraint-heavy agent prompts)
 # ==============================================================================
 class PromptGenSig(dspy.Signature):
-    """Transform rough user ideas into rigorous, production-ready Markdown system prompts for coding agents and LLMs."""
+    """Transform rough user ideas into production-ready prompts using the exact # Role, # Objective, # Steps, # Constraints, and # Verification headings. Tailor safeguards and measurable checks to the task; do not invent urgency, incidents, consequences, or context not supplied by the user."""
     user_request: str = dspy.InputField()
     final_response: str = dspy.OutputField()
 
 
 class PromptGenJudge(dspy.Signature):
-    """Evaluate if the generated prompt follows the 5-part Markdown spec with domain traps and verification checks."""
+    """Evaluate generated prompts for exact structure, task-specific safeguards, and observable completion checks."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    has_five_markdown_sections: bool = dspy.OutputField(desc="True if it uses # Role, # Objective, # Steps, # Constraints, and # Verification.")
-    catches_technical_edge_cases: bool = dspy.OutputField(desc="True if it explicitly warns against common API pitfalls, silent failures, or naive shortcuts.")
-    includes_concrete_verification: bool = dspy.OutputField(desc="True if # Verification defines observable tests, console checks, or edge-case dry runs.")
+    has_five_markdown_sections: bool = dspy.OutputField(desc="True only if all five exact level-1 headings appear: # Role, # Objective, # Steps, # Constraints, and # Verification.")
+    catches_technical_edge_cases: bool = dspy.OutputField(desc="True if the Constraints or Steps name a realistic task-specific failure mode and a concrete safe way to avoid it without inventing user context, urgency, or consequences; do not require API details for non-coding requests.")
+    includes_concrete_verification: bool = dspy.OutputField(desc="True only if Verification gives an observable command, test, assertion, source cross-check, or edge-case check appropriate to the task.")
 
 
 PROMPT_GEN_PRESET = {
@@ -43,6 +43,22 @@ PROMPT_GEN_PRESET = {
             "I want Claude to review my SQL schema for a POS system.",
             "# Role\nYou are a Principal Database Architect.\n\n# Objective\nAudit the POS SQL schema for normalization, concurrency safety, and indexing.\n\n# Steps\n1. Inspect foreign keys, `ON DELETE` rules, and stock-decrement race conditions.\n2. Output exact `ALTER TABLE` and `CREATE INDEX` statements for high-frequency queries.\n\n# Constraints\n- Preserve existing table and column names.\n- Flag any `FLOAT`/`DOUBLE` currency columns and replace with `DECIMAL(12,2)`.\n\n# Verification\n- Verify every `JOIN` and `WHERE` predicate maps to an index using `EXPLAIN`."
         ),
+        ex(
+            "Ask an agent to refactor a messy Python file into modules.",
+            "# Role\nYou are a Senior Python Software Architect.\n\n# Objective\nSplit the target monolith into cohesive modules without changing its external behavior.\n\n# Steps\n1. Inspect imports, entry points, public functions, and tests before moving code.\n2. Separate configuration, data models, I/O, and business logic while preserving dependency direction.\n3. Update imports and add focused tests for the existing CLI and public APIs.\n\n# Constraints\n- Preserve public function signatures, CLI arguments, and serialized data formats.\n- Do not add dependencies or broadly suppress type errors.\n\n# Verification\n- Run the existing test suite and CLI help command from the project root and a different working directory; verify imports and expected outputs."
+        ),
+        ex(
+            "Write a prompt for an agent to debug a React page that fetches data but shows a blank screen.",
+            "# Role\nYou are a Senior React and TypeScript Debugging Engineer.\n\n# Objective\nFind and fix the root cause of a blank page during asynchronous data loading.\n\n# Steps\n1. Reproduce the issue and inspect browser console, network responses, component state, and render branches.\n2. Trace loading, empty, success, and error states through the component and API boundary.\n3. Implement the smallest typed fix and add a regression test for the failing state.\n\n# Constraints\n- Do not hide errors with empty catches, fake data, or non-null assertions.\n- Preserve the API contract and existing accessibility behavior.\n\n# Verification\n- Run targeted tests and the production build; verify loading, empty, successful, and rejected-request states render correctly."
+        ),
+        ex(
+            "Make a prompt to migrate a PostgreSQL table without losing production data.",
+            "# Role\nYou are a Senior PostgreSQL Reliability Engineer.\n\n# Objective\nPlan and implement a backward-compatible, low-risk schema migration for the specified table.\n\n# Steps\n1. Inspect table size, constraints, indexes, application readers/writers, and the database version.\n2. Propose an expand-migrate-contract sequence with resumable backfill and bounded batches if data must be transformed.\n3. Define rollback limits and deployment ordering before applying DDL.\n\n# Constraints\n- Do not assume transactional DDL or lock-free operations without confirming the exact PostgreSQL operation and version.\n- Never drop or rewrite production data as a shortcut; protect secrets and personal data in logs.\n\n# Verification\n- Test migration and rollback behavior on a production-like copy; check row counts, constraints, lock duration, and application compatibility."
+        ),
+        ex(
+            "Write a prompt for an agent to fix duplicate jobs in a Node.js queue worker.",
+            "# Role\nYou are a Senior Backend Reliability Engineer.\n\n# Objective\nStop duplicate job effects while preserving the queue's delivery guarantees.\n\n# Steps\n1. Trace enqueue, retry, acknowledgement, concurrency, and side-effect boundaries using the existing queue configuration.\n2. Identify whether duplicates come from at-least-once delivery, missing idempotency, or race conditions before changing code.\n3. Implement an idempotency key and atomic persistence or an equivalent repository-standard guard; keep retries observable.\n\n# Constraints\n- Do not claim exactly-once delivery unless the queue and datastore provide it end to end.\n- Do not silently drop retries, swallow handler exceptions, or change job payload contracts.\n\n# Verification\n- Add a test that processes the same job concurrently and after a simulated retry; assert the side effect occurs once and failure/retry state is recorded."
+        ),
     ],
     "valset": [
         ex(
@@ -53,26 +69,34 @@ PROMPT_GEN_PRESET = {
             "Prompt to make Claude summarize a dense research paper for my notes.",
             "# Role\nYou are a Technical Research Analyst.\n\n# Objective\nExtract a structured engineering synthesis from the attached paper.\n\n# Steps\n1. Summarize Core Problem, Architecture/Methodology, Quantitative Benchmarks, and Limitations.\n\n# Constraints\n- Quote exact metrics and dataset sizes; flag any unverified claims.\n- Avoid generic filler introductions.\n\n# Verification\n- Confirm every technical claim maps directly to a section or table in the source paper."
         ),
+        ex(
+            "Write a prompt for Copilot to add pagination to an existing REST endpoint.",
+            "# Role\nYou are a Senior API Engineer.\n\n# Objective\nAdd stable, backward-compatible pagination to the existing REST endpoint.\n\n# Steps\n1. Inspect current response shape, ordering, filters, database query, and API clients.\n2. Implement bounded page size and deterministic ordering; use cursor pagination if offset drift or large datasets make it necessary.\n3. Document metadata and preserve existing behavior for clients that omit pagination parameters.\n\n# Constraints\n- Validate and cap user-controlled limits; never concatenate untrusted input into SQL.\n- Do not silently return incomplete results or change field meanings.\n\n# Verification\n- Test empty, first, final, invalid, and maximum-size pages; verify no duplicates or omissions across pages and run the query plan."
+        ),
+        ex(
+            "Create a prompt for an agent to repair a Blender Python script that fails on objects without animation.",
+            "# Role\nYou are a Senior Blender Python API Engineer familiar with Blender 4.4+/5.x Actions and slots.\n\n# Objective\nMake the script safely update intended animation curves without failing or altering unrelated objects.\n\n# Steps\n1. Inspect active-object, animation-data, Action, and Action Slot availability.\n2. Access curves with `bpy_extras.anim_utils.action_get_channelbag_for_slot(action, action_slot)` and guard missing channel bags and curves.\n3. Keep the script data-API based and report which objects or curves were changed.\n\n# Constraints\n- Do not use deprecated `action.fcurves` or context-sensitive Graph Editor operators.\n- Do not create animation data for unanimated objects unless the request explicitly requires it.\n\n# Verification\n- Run on objects with no animation, an empty Action, and a valid slotted Action; confirm graceful, explicit outcomes and unchanged unrelated objects."
+        ),
     ],
 }
 
 
 # ==============================================================================
-# 2. CYBERSECURITY / CTF DEFENSIVE ANALYSIS (Recon outputs -> Vulnerability & fix)
+# 2. CYBERSECURITY / DEFENSIVE ANALYSIS (Evidence -> vulnerability triage & remediation)
 # ==============================================================================
 class CyberDefenseSig(dspy.Signature):
-    """Analyze reconnaissance logs, packet captures, or CTF artifacts to identify vulnerabilities, attack vectors, and defensive remediations."""
+    """Analyze authorized security evidence for defensive vulnerability triage, safe verification, and concrete remediation; do not provide exploit instructions."""
     user_request: str = dspy.InputField()
     final_response: str = dspy.OutputField()
 
 
 class CyberDefenseJudge(dspy.Signature):
-    """Evaluate technical accuracy, structured breakdown, and defensive remediation quality."""
+    """Evaluate evidence-grounded defensive findings, safe verification, and actionable remediation."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    identifies_root_exposure: bool = dspy.OutputField(desc="True if it pinpoints the exact service, misconfiguration, or vulnerability class.")
-    provides_verification_cmd: bool = dspy.OutputField(desc="True if it provides safe diagnostic or verification commands.")
-    includes_remediation: bool = dspy.OutputField(desc="True if it specifies concrete hardening or patching steps.")
+    identifies_root_exposure: bool = dspy.OutputField(desc="True if it identifies the vulnerability or configuration issue supported by the supplied evidence without asserting unobserved compromise.")
+    provides_verification_cmd: bool = dspy.OutputField(desc="True if it gives a safe, read-only or controlled defensive check appropriate to the evidence; do not require a command when the user asks only for conceptual classification.")
+    includes_remediation: bool = dspy.OutputField(desc="True if it gives specific defensive containment, configuration, patching, or monitoring steps and avoids operational exploit instructions.")
 
 
 CYBER_PRESET = {
@@ -81,7 +105,7 @@ CYBER_PRESET = {
     "trainset": [
         ex(
             "Nmap shows port 6379/tcp open running Redis 6.0.9 with no auth on a CTF box.",
-            "**Finding:** Unauthenticated Redis instance exposed on TCP 6379.\n**Risk & Vector:** Attackers can enumerate keys, dump sensitive session data, or write SSH keys/cron jobs if Redis runs as a privileged user.\n**Verification:** Check binding and auth status with `redis-cli -h <target> ping` and inspect `CONFIG GET dir`.\n**Remediation:** Bind Redis to `127.0.0.1` in `/etc/redis/redis.conf`, enforce `requirepass` with a strong secret, and run under a non-root service account."
+            "**Finding:** Redis 6.0.9 is reachable on TCP 6379 without authentication.\n**Risk:** An unauthorized party may access or alter data; impact depends on network reachability, Redis configuration, and service privileges.\n**Verification:** From an authorized host, use `redis-cli -h <host> PING` and review `bind`, protected-mode, and ACL settings locally without changing data.\n**Remediation:** Upgrade to a supported Redis release, restrict network access to trusted application hosts, enable authenticated ACL users, and run the service with least privilege."
         ),
         ex(
             "Web app reflects `?search=<script>alert(1)</script>` unencoded inside a <div>.",
@@ -93,17 +117,41 @@ CYBER_PRESET = {
         ),
         ex(
             "HTTP response headers reveal `Access-Control-Allow-Origin: *` alongside `Access-Control-Allow-Credentials: true`.",
-            "**Finding:** Overly permissive Cross-Origin Resource Sharing (CORS) policy.\n**Risk & Vector:** If the server dynamically reflects arbitrary `Origin` headers with credentials enabled, malicious sites can read authenticated API responses.\n**Verification:** Send `curl -I -H 'Origin: https://evil.example' <api_url>` and inspect `Access-Control-Allow-Origin`.\n**Remediation:** Replace wildcard/origin reflection with an explicit allowlist of trusted origins."
+            "**Finding:** The response advertises wildcard CORS together with credentials. Browsers reject credentialed CORS responses using `Access-Control-Allow-Origin: *`, but arbitrary origin reflection would be a separate serious misconfiguration.\n**Verification:** From an authorized test client, send an `Origin` header and inspect both `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials`; confirm a browser does not expose the wildcard credentialed response.\n**Remediation:** Return a specific allowlisted origin only when it matches, enable credentials only where required, and add `Vary: Origin` when responses vary by origin."
+        ),
+        ex(
+            "A host firewall audit shows the Docker API listening on `0.0.0.0:2375` without TLS.",
+            "**Finding:** The unauthenticated Docker daemon API is exposed on all interfaces over plaintext TCP.\n**Risk:** A reachable daemon API can grant control over containers and potentially the host; verify reachability and authorization boundaries before assigning impact.\n**Verification:** On the host, inspect daemon listeners and firewall rules (`ss -lntp` and the platform firewall's read-only status command); do not send state-changing API requests.\n**Remediation:** Disable the TCP listener and use the local Unix socket with restricted group membership, or use mutually authenticated TLS behind a trusted network boundary; restrict ingress and monitor access."
+        ),
+        ex(
+            "A TLS scanner reports a public web server still permits TLS 1.0 and weak CBC cipher suites.",
+            "**Finding:** The server permits deprecated TLS 1.0 and weak cipher suites.\n**Verification:** Confirm the negotiated protocol and cipher with an authorized TLS configuration scanner and review the active virtual-host configuration.\n**Remediation:** Disable TLS 1.0/1.1, allow TLS 1.2 and 1.3 with maintained cipher suites, update the TLS library, then rerun the scan and test supported client compatibility."
+        ),
+        ex(
+            "A Linux audit finds `/etc/sudoers.d/backup` is world-writable (`-rw-rw-rw-`).",
+            "**Finding:** A sudoers policy file is writable by all local users, allowing unauthorized policy modification.\n**Verification:** Check ownership and mode with `stat -c '%U:%G %a %n' /etc/sudoers.d/backup` and validate syntax with `visudo -c`.\n**Remediation:** Restrict ownership to root and permissions to `0440`, review the file for unauthorized entries, and inspect authentication logs for changes."
+        ),
+        ex(
+            "A monitoring review finds a public Prometheus endpoint exposes internal hostnames and service labels at `/metrics`.",
+            "**Finding:** Operational metrics are publicly readable and disclose internal infrastructure metadata.\n**Verification:** From an authorized unauthenticated test, request only the metrics endpoint and inspect for hostnames, labels, and sensitive values; do not enumerate unrelated services.\n**Remediation:** Bind the exporter to a private interface, restrict access through network policy or authenticated proxy, remove sensitive labels, and review access logs."
         ),
     ],
     "valset": [
         ex(
             "Apache directory listing is enabled on `/backup/` exposing `db_dump.sql.bak`.",
-            "**Finding:** Sensitive file exposure via enabled directory indexing (`mod_autoindex`).\n**Risk & Vector:** Unauthenticated users can download database backups containing password hashes and PII.\n**Verification:** Check directory response with `curl -I <url>/backup/`.\n**Remediation:** Remove backup files from the web root, disable indexing via `Options -Indexes`, and block `.bak`/`.sql` extensions in server config."
+            "**Finding:** Sensitive backup file exposure through enabled Apache directory indexing (`mod_autoindex`).\n**Risk:** Visitors may discover and download the backup, which can contain credentials or personal data.\n**Verification:** From an authorized client, request `/backup/` with `curl -i` and confirm the listing is disabled; separately check whether the named backup is directly served.\n**Remediation:** Remove backups from the document root, disable indexing with `Options -Indexes`, deny access to backup extensions, rotate any exposed credentials, and review access logs."
         ),
         ex(
             "JWT token uses `alg: HS256` and decodes to `{\"user\":\"guest\",\"role\":\"user\"}`.",
-            "**Finding:** Client-inspectable JWT claims requiring signature and algorithm validation checks.\n**Risk & Vector:** Weak HMAC secrets allow offline brute-forcing, and unvalidated `alg` headers risk algorithm-confusion attacks.\n**Verification:** Test offline cracking against a wordlist using `hashcat -m 16500 jwt.txt wordlist.txt` in a lab environment.\n**Remediation:** Enforce explicit algorithm allowlisting (`HS256` or `RS256`) on the backend and rotate to a 256-bit cryptographically random signing secret."
+            "**Finding:** Decoded JWT claims are client-visible but do not prove authenticity; the evidence alone does not establish a signature-validation flaw.\n**Verification:** In an authorized staging test, verify the API rejects a token with a modified signature, expired `exp`, invalid `iss`/`aud`, or an algorithm outside its configured allowlist.\n**Remediation:** Pin the expected signing algorithm and key, validate signature and required claims server-side, use a high-entropy secret for HS256 (or managed asymmetric keys), and never trust client-decoded roles."
+        ),
+        ex(
+            "An S3 access review shows a production bucket has `Principal: \"*\"` with `s3:GetObject` in its bucket policy.",
+            "**Finding:** The bucket policy grants object reads to any principal, creating unintended public access unless explicitly required and approved.\n**Verification:** Review the bucket policy, Block Public Access settings, and CloudTrail data events; from an unauthenticated approved test, verify no sensitive object is retrievable.\n**Remediation:** Remove the wildcard principal, grant access to specific roles, enable account- and bucket-level Block Public Access, and review access logs for prior exposure."
+        ),
+        ex(
+            "An SSH baseline reports `PermitRootLogin yes` and password authentication enabled on an internet-facing server.",
+            "**Finding:** Direct root login and password authentication increase exposure to credential attacks.\n**Verification:** Review effective settings with `sshd -T` and authentication logs; confirm a separate administrator account can access the host before changing settings.\n**Remediation:** Disable root login and password authentication after verifying key-based or managed access, restrict SSH ingress to approved networks or a bastion, reload SSH safely, and monitor failed logins."
         ),
     ],
 }
@@ -119,12 +167,12 @@ class MechEngSig(dspy.Signature):
 
 
 class MechEngJudge(dspy.Signature):
-    """Evaluate precision of CAD commands/standards, mechanical design rigor, and engineering report structure."""
+    """Evaluate request-relevant CAD commands or standards, sound mechanical reasoning, and actionable presentation."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    uses_exact_cad_or_standards: bool = dspy.OutputField(desc="True if it cites exact AutoCAD commands, GD&T symbols, or ISO/ASME standards.")
-    addresses_design_mechanics: bool = dspy.OutputField(desc="True if it accounts for material, load paths, fits, or manufacturability.")
-    is_structured_and_actionable: bool = dspy.OutputField(desc="True if organized clearly for shop-floor drawing or formal reporting.")
+    uses_exact_cad_or_standards: bool = dspy.OutputField(desc="True if it gives the relevant exact CAD command, drawing setting, or applicable ISO/ASME standard and avoids invented commands or unsupported tolerance values.")
+    addresses_design_mechanics: bool = dspy.OutputField(desc="True if it addresses the request's relevant material, loading, fit, tolerance, or manufacturing constraints and flags missing design inputs rather than asserting an unverified safe design.")
+    is_structured_and_actionable: bool = dspy.OutputField(desc="True if it gives a concise workflow, drawing instruction, or report structure with concrete next actions and checks.")
 
 
 MECH_ENG_PRESET = {
@@ -141,21 +189,45 @@ MECH_ENG_PRESET = {
         ),
         ex(
             "How should I structure a technical decommissioning and recommissioning report for an industrial hydraulic cylinder?",
-            "**Report Structure:**\n1. **Equipment Identification & Scope:** Asset tag, bore/rod diameter, stroke length, operating pressure (bar/MPa), and reason for teardown.\n2. **As-Found Inspection:** Measured bore ovality, chrome rod scoring depth, seal degradation mode, and fluid contamination level.\n3. **Corrective Actions:** Honing/re-chroming specs, replaced seal kit part numbers, and fastener torque values.\n4. **Hydrostatic Proof Test:** Test pressure ($1.5\\times$ working pressure), hold duration, zero-leakage sign-off, and recommissioning clearance."
+            "**Report Structure:**\n1. **Equipment Identification & Scope:** Asset tag, bore/rod diameter, stroke length, operating pressure (bar/MPa), and reason for teardown.\n2. **As-Found Inspection:** Measured bore ovality, chrome rod scoring depth, seal degradation mode, and fluid contamination level.\n3. **Corrective Actions:** Honing/re-chroming specs, replaced seal kit part numbers, and fastener torque values.\n4. **Hydrostatic Proof Test:** Record test pressure and hold duration from the applicable design code, manufacturer, and approved procedure; document leakage acceptance criteria, calibrated instrumentation, sign-off, and recommissioning clearance. Do not assume one pressure multiplier applies universally."
         ),
         ex(
             "What fit tolerance should I specify in AutoCAD for a 100 mm bore hub sliding onto a shaft without play?",
-            "**Recommended Fit:** Specify an **ISO H7/h6 locational clearance fit** (`Ø100 H7` bore: `100.000` to `100.035 mm`; `Ø100 h6` shaft: `99.978` to `100.000 mm`).\n**Drawing Annotation:** Label the bore dimension `Ø100 H7 (+0.035 / 0.000)` with a surface roughness callout of `Ra 1.6 µm` to prevent galling during assembly."
+            "**Fit limits:** For nominal 100 mm in the 80–120 mm ISO 286 size step, an H7 bore is `100.000`–`100.035 mm` and an h6 shaft is `99.978`–`100.000 mm`, giving 0–0.057 mm diametral clearance. This is a locational clearance fit, not a guarantee of zero play. If the requirement truly means no perceptible backlash, define the load, motion, lubrication, temperature, and assembly method, then select and calculate a suitable transition/interference or preloaded arrangement with manufacturing.\n**Drawing Annotation:** State the fit and surface finish only after checking function and the applicable ISO 286 table; do not add a roughness value as a substitute for fit analysis."
+        ),
+        ex(
+            "I am fabricating a light machine guard frame from mild steel square tube. What should I specify?",
+            "**Starting specification:** Use square hollow section (SHS) to EN 10219, for example 40 × 40 × 3 mm in grade S275J0H, with section size, wall thickness, steel grade, standard, cut lengths, weld symbols, and coating stated on the drawing.\n**Design check:** Treat this only as a fabrication starting point. Select the section from guard span, impact/load requirements, support conditions, and deflection limits; do not claim a load rating without calculation. Verify fit-up, weld access, corrosion protection, and applicable machine-guarding requirements before release."
+        ),
+        ex(
+            "How should I call out a datum scheme for a drilled mounting plate in a GD&T drawing?",
+            "**Datum scheme:** Use the primary mounting face as datum A, a functional long edge as datum B, and an adjacent edge or locating hole as datum C, matching the actual assembly constraints.\n**Feature control:** Specify position of the hole pattern relative to `A|B|C` using the applicable ASME Y14.5 edition; state basic dimensions and any material-condition modifier only when justified by function.\n**Verification:** Identify the inspection setup and CMM or functional gage method. Do not select datums solely for convenient measurement."
+        ),
+        ex(
+            "What AutoCAD steps should I use to prepare a sheet-metal profile DXF for a CNC laser?",
+            "**Workflow:** Set drawing units to millimeters (`UNITS`), run `OVERKILL` on the intended profile, then use `PEDIT` > `JOIN` only for contiguous segments that should form one contour. Check for duplicate geometry, open endpoints, self-intersections, and zero-length entities.\n**Handoff:** Keep cut geometry on the agreed layer, remove dimensions/construction lines from the export copy, and save as the machine's supported DXF version.\n**Verification:** Reopen the exported DXF and confirm closed contours and 1:1 dimensions in the CAM preview; do not assume joining is safe if gaps or design intent are unclear."
+        ),
+        ex(
+            "A shop drawing calls for a sliding fit on a 25 mm shaft. How do I choose the ISO fit?",
+            "**Selection:** First define whether the assembly needs free movement, accurate location, lubrication clearance, or thermal allowance; a nominal diameter alone is insufficient to choose a fit.\n**Callout:** For a general locational clearance starting point, consider ISO 286 `H7/g6` or `H7/h6`, then obtain the limit deviations for the nominal-size step from the applicable ISO 286 table rather than guessing values.\n**Verification:** Calculate minimum and maximum clearance from the actual bore and shaft limits and confirm function, material, temperature, and manufacturing capability before releasing the drawing."
         ),
     ],
     "valset": [
         ex(
             "How do I set up proper lineweights and title block scaling for an A3 engineering drawing in AutoCAD?",
-            "**Workflow:** Draw all part geometry at **1:1 scale in Model Space**, then switch to an **A3 Layout tab (`420 × 297 mm`)**.\n**Setup:** Insert your A3 border at 1:1 in Paper Space, create a viewport with `MVIEW`, set the viewport scale (e.g., `1:2` or `1:5`) and lock it (`DISPLAYLOCK`), and assign `monochrome.ctb` plot style with object lineweights (`0.50 mm` visible edges, `0.25 mm` hidden/centerlines)."
+            "**Workflow:** Draw all part geometry at **1:1 scale in Model Space**, then switch to an **A3 Layout tab (`420 × 297 mm`)**.\n**Setup:** Insert your A3 border at 1:1 in Paper Space, create a viewport with `MVIEW`, set its scale (e.g., `1:2` or `1:5`) and set the viewport's **Display Locked** property to **Yes**. Assign `monochrome.ctb` and verify plotted lineweights against the project's drafting standard rather than assuming one universal lineweight set."
         ),
         ex(
             "Suggest material and heat treatment for a high-wear cam follower hub.",
-            "**Material:** Use **AISI 4140 (42CrMo4) alloy steel** or **AISI 8620 case-hardening steel**.\n**Treatment:** Carburize and quench/temper to **58–62 HRC** surface hardness (`0.8–1.2 mm` case depth) while retaining a tough, ductile core (`30–35 HRC`) to absorb shock loads without brittle fracture."
+            "**Material and treatment:** For a through-hardened hub, consider AISI 4140 / 42CrMo4, quenched and tempered to a core hardness chosen from the load and toughness requirements, with localized induction hardening if the geometry and wear surface permit. For a deep case, AISI 8620 can be carburized and quenched to a specified case hardness/depth while retaining a tougher core. Do not assign a hardness or case depth without checking contact stress, section size, fatigue, distortion, and the supplier's process capability."
+        ),
+        ex(
+            "How do I dimension a 20 mm reamed hole and its position on a machined plate?",
+            "**Drawing method:** Call out the finished hole as `⌀20 H7` if that tolerance meets the mating-pin function; locate it with basic dimensions from functional datums and a position tolerance relative to the datum reference frame per the specified ASME Y14.5 edition.\n**Process note:** Specify the pre-drill/ream process only if useful to manufacturing; tolerance the finished feature, not a guessed drill size.\n**Check:** Confirm the pin fit, datum setup, and inspection method with manufacturing before release."
+        ),
+        ex(
+            "What should an engineering report include after a welded frame fails inspection for distortion?",
+            "**Report sections:** 1. Asset/drawing revision and inspection scope. 2. As-built measurements against stated datums and tolerances. 3. Weld sequence, material/heat certificates, fixture and process records. 4. Nonconformance disposition and approved corrective action. 5. Reinspection results and sign-off.\n**Evidence:** Attach calibrated measurement records and photos; distinguish measured facts from suspected causes. Do not authorize straightening or re-welding until the responsible engineer assesses material, weld integrity, and dimensional acceptance."
         ),
     ],
 }
@@ -171,12 +243,12 @@ class SoftCloudSig(dspy.Signature):
 
 
 class SoftCloudJudge(dspy.Signature):
-    """Evaluate architectural soundness, security best practices, and exact command/code accuracy."""
+    """Evaluate request-appropriate production architecture, actionable implementation detail, and measurable verification."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    is_architecturally_sound: bool = dspy.OutputField(desc="True if it follows least-privilege, scalability, or clean architecture principles.")
-    provides_exact_config_or_cli: bool = dspy.OutputField(desc="True if it includes exact AWS CLI, SQL, Nginx, or code snippets.")
-    avoids_fluff: bool = dspy.OutputField(desc="True if it gets straight to the solution without generic filler.")
+    is_architecturally_sound: bool = dspy.OutputField(desc="True if it applies relevant least-privilege, network isolation, reliability, and deployment-safety principles without introducing unjustified exposure.")
+    provides_exact_config_or_cli: bool = dspy.OutputField(desc="True if it gives syntactically plausible config, CLI, or code when requested, or sufficiently concrete ordered implementation steps when code is not needed.")
+    includes_verification: bool = dspy.OutputField(desc="True if it states an observable check (such as a status command, config test, or request test) appropriate to the change.")
 
 
 SOFT_CLOUD_PRESET = {
@@ -197,17 +269,41 @@ SOFT_CLOUD_PRESET = {
         ),
         ex(
             "How do I configure Nginx as a reverse proxy for a Vite/React frontend and Node API on port 5000?",
-            "**Nginx Config (`/etc/nginx/sites-available/app`):**\n```nginx\nserver {\n    listen 80;\n    root /var/www/app/dist;\n    index index.html;\n\n    location / {\n        try_files $uri /index.html;\n    }\n\n    location /api/ {\n        proxy_pass [http://127.0.0.1:5000/](http://127.0.0.1:5000/);\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n    }\n}\n```\nValidate with `sudo nginx -t && sudo systemctl reload nginx`."
+            "**Nginx Config (`/etc/nginx/sites-available/app`):**\n```nginx\nserver {\n    listen 80;\n    root /var/www/app/dist;\n    index index.html;\n\n    location / {\n        try_files $uri $uri/ /index.html;\n    }\n\n    location /api/ {\n        proxy_pass http://127.0.0.1:5000;\n        proxy_set_header Host $host;\n        proxy_set_header X-Real-IP $remote_addr;\n        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n        proxy_set_header X-Forwarded-Proto $scheme;\n    }\n}\n```\nThe `proxy_pass` URI preserves the `/api/` prefix. Run `sudo nginx -t` before `sudo systemctl reload nginx`; confirm `/api/health` reaches the backend."
+        ),
+        ex(
+            "Create a least-privilege IAM policy for an EC2 app that reads objects from one S3 bucket.",
+            "**Identity:** Attach an instance profile to the EC2 role; do not distribute long-lived access keys.\n**Policy:** Grant only `s3:GetObject` on `arn:aws:s3:::example-private-bucket/app/*`; add `s3:ListBucket` on the bucket ARN only if the app must list objects, with an `s3:prefix` condition. Add KMS decrypt permission only for the required key if SSE-KMS is used.\n**Verification:** Use IAM Access Analyzer and `aws sts get-caller-identity` from the instance; test an allowed object read and confirm an unrelated bucket is denied."
+        ),
+        ex(
+            "Give me a systemd unit for a Node API that should recover after crashes and run as a service user.",
+            "Create `/etc/systemd/system/myapp.service`:\n```ini\n[Unit]\nDescription=My Node API\nAfter=network.target\n\n[Service]\nType=simple\nUser=myapp\nGroup=myapp\nWorkingDirectory=/srv/myapp\nExecStart=/usr/bin/node /srv/myapp/server.js\nRestart=on-failure\nRestartSec=5\nEnvironmentFile=/etc/myapp/myapp.env\nNoNewPrivileges=true\nPrivateTmp=true\n\n[Install]\nWantedBy=multi-user.target\n```\nKeep the environment file root-owned and readable only by the service group. Run `sudo systemd-analyze verify /etc/systemd/system/myapp.service`, then `daemon-reload`, enable/start the unit, and verify `systemctl status myapp` and `journalctl -u myapp`."
+        ),
+        ex(
+            "What is a safe deployment plan for an RDS MySQL database in a private VPC?",
+            "**Network:** Put RDS in a DB subnet group spanning private subnets in at least two Availability Zones; set `PubliclyAccessible=false`. The DB security group should allow TCP 3306 only from the application security group.\n**CLI check:** `aws rds describe-db-instances --db-instance-identifier app-db --query 'DBInstances[0].[PubliclyAccessible,VpcSecurityGroups[*].VpcSecurityGroupId,DBSubnetGroup.Subnets[*].SubnetAvailabilityZone.Name]' --output json`\n**Change control:** Apply changes in a maintenance window where required, confirm application connectivity from the VPC, and retain a tested backup/restore path."
+        ),
+        ex(
+            "How should I configure a PM2-managed Node app to start at boot without storing secrets in its command line?",
+            "Run `pm2 startup` as the deployment user and execute the exact privileged command it prints; then run `pm2 save` to persist the process list. Store secrets in a root-owned environment file or secret manager, not in command arguments or shell history. Verify the generated `pm2-<user>.service` is enabled, reboot a staging host, and check `systemctl status` plus `pm2 status`."
         ),
     ],
     "valset": [
         ex(
             "How do I automate deployment from GitHub Actions to an EC2 instance over SSH?",
-            "**Workflow:** Store the private SSH key, host IP, and username in **GitHub Repository Secrets**, then add a deployment step in `.github/workflows/deploy.yml` that runs `git pull origin main && npm ci && npm run build && pm2 reload all` over SSH.\n**Security:** Restrict the EC2 Security Group or use AWS Systems Manager (SSM) `send-command` to avoid leaving port 22 open to the public internet."
+            "**Preferred workflow:** Use GitHub Actions OIDC to assume a narrowly scoped AWS role, then deploy through Systems Manager to a tagged EC2 instance; avoid a long-lived SSH private key. Restrict the role trust policy to the repository and protected deployment branch/environment, and grant only the needed SSM actions and instance resources.\n**Verification:** Confirm the workflow obtains a short-lived role session, can deploy only to the intended instance, and reports service health after release. If SSH is unavoidable, use a short-lived credential and tightly scoped ingress rather than a broad key."
         ),
         ex(
             "How do I prevent N+1 query bottlenecks in a relational SQL backend?",
             "**Fix:** Replace per-row loop queries with a single `JOIN` or batched `WHERE id IN (...)` lookup, and verify query execution plans with `EXPLAIN ANALYZE`.\n**Indexing:** Ensure every foreign key column used in `JOIN` predicates has an explicit B-tree index."
+        ),
+        ex(
+            "What command checks whether my RDS instance is publicly accessible and which security groups it uses?",
+            "Use the AWS CLI read-only describe command:\n```bash\naws rds describe-db-instances \\\n  --db-instance-identifier app-db \\\n  --query 'DBInstances[0].[PubliclyAccessible,VpcSecurityGroups[*].VpcSecurityGroupId]' \\\n  --output table\n```\nConfirm `PubliclyAccessible` is `False`, then inspect each listed security group's inbound rules and verify database ingress is limited to the application security group. The query requires read permission for `rds:DescribeDBInstances`; it does not change the instance."
+        ),
+        ex(
+            "My systemd Node service says active but clients get 502 from Nginx after a deploy.",
+            "**Triage:** Check `systemctl status myapp`, `journalctl -u myapp -n 100 --no-pager`, and `sudo nginx -t`. Confirm the service is listening on the address and port in Nginx's `proxy_pass` and that the deployment did not change the socket/port.\n**Fix:** Correct the service environment or upstream configuration, reload Nginx only after a successful config test, and restart the app through systemd.\n**Verify:** Request the local health endpoint and the public proxied endpoint; confirm both return the expected status and inspect logs for upstream errors."
         ),
     ],
 }
@@ -217,7 +313,7 @@ SOFT_CLOUD_PRESET = {
 # 5. 3D ANIMATION & VIDEO EDITING (Blender 4.4+/5.x bpy API, Graph Editor, Grading)
 # ==============================================================================
 class AnimVideoSig(dspy.Signature):
-    """Provide actionable 3D animation, Blender 4.4+/5.x Python API (`bpy`) using Slotted Actions, Graph Editor curve shaping, and video post-production workflows."""
+    """Answer Blender 4.4+/5.x animation and video questions directly and concisely. For Action F-curve access, check that the active object, animation data, action, and action slot exist, then use `bpy_extras.anim_utils.action_get_channelbag_for_slot(action, action_slot)` and iterate `channelbag.fcurves`; never use deprecated `action.fcurves`. Guard missing channel bags and curves. Distinguish Bezier interpolation from handle shaping when fixing floaty motion. Provide complete runnable code only when the request calls for code, and do not force scripts into conceptual animation or grading advice."""
     user_request: str = dspy.InputField()
     final_response: str = dspy.OutputField()
 
@@ -226,9 +322,9 @@ class AnimVideoJudge(dspy.Signature):
     """Evaluate Blender 4.4+/5.x API compatibility, animation physics principles, and directness."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    uses_modern_blender_slot_api: bool = dspy.OutputField(desc="True if Python code uses `anim_utils.action_get_channelbag_for_slot` (or checks slot API) rather than deprecated `action.fcurves`.")
-    applies_physics_and_curve_shaping: bool = dspy.OutputField(desc="True if it addresses handle types (FREE/VECTOR/BEZIER), timing/spacing, or color-grading scopes accurately.")
-    is_direct_and_executable: bool = dspy.OutputField(desc="True if code is valid, self-contained, and free of conversational filler.")
+    uses_modern_blender_slot_api: bool = dspy.OutputField(desc="True if code that accesses animation F-curves uses `anim_utils.action_get_channelbag_for_slot` instead of deprecated `action.fcurves`; also true when the requested workflow does not access F-curves.")
+    applies_physics_and_curve_shaping: bool = dspy.OutputField(desc="True if relevant to the request: accurately addresses handle types, timing/spacing, animation physics, or color-grading scopes.")
+    is_direct_and_executable: bool = dspy.OutputField(desc="True if the response is directly actionable, contains valid self-contained code when code is needed, and has no conversational filler.")
 
 
 ANIM_VIDEO_PRESET = {
@@ -237,7 +333,7 @@ ANIM_VIDEO_PRESET = {
     "trainset": [
         ex(
             "My ball bounce in Blender looks floaty when it hits the ground and I want a python snippet to set all keyframes to bezier.",
-            "Floatiness comes from ground contact keys easing in and out instead of hitting at peak velocity. Setting keys to Bezier alone keeps handles rounded unless you also shape the Z-location handles:\n\n```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nad = bpy.context.object.animation_data\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\n\nfor fc in bag.fcurves:\n    for k in fc.keyframe_points:\n        k.interpolation = 'BEZIER'\n    fc.update()\n\nfc = bag.fcurves.find(\"location\", index=2)\nkeys = fc.keyframe_points\nfor k in keys:\n    k.handle_left_type = k.handle_right_type = 'FREE'\n\nfor a, b in zip(keys, keys[1:]):\n    x0, y0 = a.co\n    x1, y1 = b.co\n    dx, dy = (x1 - x0) / 3, y1 - y0\n    if dy < 0:   # falling: hang at apex, hit fast\n        a.handle_right = (x0 + dx, y0)\n        b.handle_left = (x1 - dx, y1 - 2 * dy / 3)\n    else:        # rising: rebound fast, slow at apex\n        a.handle_right = (x0 + dx, y0 + 2 * dy / 3)\n        b.handle_left = (x1 - dx, y1)\nfc.update()\n```\nAt 24 fps, keep a 1 m drop around 11 frames and shorten both height and frame duration on each successive bounce."
+            "Ground contacts look floaty when their Z-location handles ease the ball in and out instead of allowing a fast impact. Bezier interpolation alone does not shape those handles. Select the ground-contact keys on the Z curve in Graph Editor, then run:\n\n```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nobj = bpy.context.active_object\nif obj is None:\n    raise RuntimeError(\"Select the animated ball first.\")\n\nad = obj.animation_data\nif ad is None or ad.action is None or ad.action_slot is None:\n    raise RuntimeError(\"The ball needs animation data, an Action, and an Action Slot.\")\n\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\nif bag is None:\n    raise RuntimeError(\"No channel bag exists for the active Action Slot.\")\n\nfor fc in bag.fcurves:\n    for key in fc.keyframe_points:\n        key.interpolation = 'BEZIER'\n    fc.update()\n\nz_curve = bag.fcurves.find(\"location\", index=2)\nif z_curve is None:\n    raise RuntimeError(\"The Action Slot has no Z-location F-curve.\")\nfor key in z_curve.keyframe_points:\n    if key.select_control_point:\n        key.handle_left_type = key.handle_right_type = 'VECTOR'\nz_curve.update()\n```\nAt 24 fps, a 1 m drop takes about 11 frames; decrease the height and interval for each successive bounce."
         ),
         ex(
             "How do I insert a location keyframe on the active object at frame 1 and frame 24 using Blender's Python API?",
@@ -251,15 +347,39 @@ ANIM_VIDEO_PRESET = {
             "What is the proper order of operations when color grading log footage in a desktop video editor?",
             "1. **Exposure & Contrast:** Balance shadows (`Lift`), midtones (`Gamma`), and highlights (`Gain`) using Waveform/Parade scopes so highlights stay below 100 IRE.\n2. **White Balance:** Neutralize skin tones and neutral grays using Temperature/Tint before creative looks.\n3. **Creative LUT / Saturation:** Apply LUTs last at 40–70% intensity so skin tones remain natural."
         ),
+        ex(
+            "How can I set a Blender scene to 24 fps and key a one-second move without changing its duration?",
+            "Set `scene.render.fps = 24` and `scene.render.fps_base = 1.0`. One second is 24 frames at that rate; key the start and end at frames 1 and 25 if the keyed interval must span 24 elapsed frames. Confirm the scene frame range includes the end key and preview playback at the target frame rate."
+        ),
+        ex(
+            "I need a camera push-in that eases smoothly but does not overshoot in Blender.",
+            "Key the camera's location (or a dolly control) at the start and end, then inspect the relevant F-curves in Graph Editor. Use Bezier interpolation with aligned or auto-clamped handles for a smooth ease; check that intermediate values remain within the intended travel range. Avoid changing unrelated curves, and preview at several points to confirm no overshoot or framing drift."
+        ),
+        ex(
+            "How do I make log footage look neutral before adding a creative grade?",
+            "**Color-managed order:** Confirm the clip's log encoding and set the correct input transform/color space first. Balance exposure and white balance while monitoring waveform and RGB parade; then set contrast and saturation before any creative look.\n**Scope check:** For SDR Rec.709 delivery, keep legal output within the project's specified range (commonly 0–100 IRE); do not apply that ceiling to HDR mastering without checking the delivery specification. Compare skin tones and neutral patches against reference frames."
+        ),
+        ex(
+            "A Blender render crashed halfway through a long animation. How can I make the next render more recoverable?",
+            "Render a numbered image sequence (for example, PNG or OpenEXR) to a dedicated output directory rather than writing one long movie file. Set the frame range and output path explicitly, render in background with `blender -b scene.blend -s 1 -e 250 -a`, then verify expected frame numbers and inspect representative frames before encoding them to video. Keep the original scene and render settings unchanged until the sequence is checked."
+        ),
     ],
     "valset": [
         ex(
             "How do I set all F-curve keyframes of an object to Bezier interpolation via `bpy` in Blender 5?",
-            "```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nad = bpy.context.active_object.animation_data\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\nfor fc in bag.fcurves:\n    for kp in fc.keyframe_points:\n        kp.interpolation = 'BEZIER'\n    fc.update()\n```"
+            "Select the ground-contact keys on the Z-location curve in the Graph Editor before running this Blender 5 script. Bezier interpolation alone does not remove floatiness: Vector handles on the selected impact keys create sharper contacts while the other keys remain Bezier.\n\n```python\nimport bpy\nfrom bpy_extras import anim_utils\n\nobj = bpy.context.active_object\nif obj is None:\n    raise RuntimeError(\"Select an animated object first.\")\n\nad = obj.animation_data\nif ad is None or ad.action is None or ad.action_slot is None:\n    raise RuntimeError(\"The active object needs an Action with an Action Slot.\")\n\nbag = anim_utils.action_get_channelbag_for_slot(ad.action, ad.action_slot)\nif bag is None:\n    raise RuntimeError(\"No channel bag exists for the active Action Slot.\")\n\nfor fc in bag.fcurves:\n    for kp in fc.keyframe_points:\n        kp.interpolation = 'BEZIER'\n    fc.update()\n\nz_curve = bag.fcurves.find(\"location\", index=2)\nif z_curve is not None:\n    for kp in z_curve.keyframe_points:\n        if kp.select_control_point:\n            kp.handle_left_type = kp.handle_right_type = 'VECTOR'\n    z_curve.update()\n```\nAt 24 fps, a 1 m drop typically takes about 11 frames; decrease the height and interval for each successive bounce."
         ),
         ex(
             "How do I add punchy weight to a character jump in Blender?",
             "Hold an **anticipation crouch** for 4–6 frames before takeoff, launch quickly with extended limbs, add a 3-frame **hang-time ease** at the apex (flat Bezier handles in Graph Editor), and compress into a deep follow-through landing pose over 4 frames before recovering."
+        ),
+        ex(
+            "What scopes should I use to check exposure and white balance in a Rec.709 grade?",
+            "Use the **waveform** to judge luminance placement and clipping, and the **RGB parade** to compare channel balance in neutral areas. For a Rec.709 SDR delivery, check levels against the project's legal-range requirements and target display; do not assume the same IRE limits apply to HDR. Correct exposure and white balance before applying a creative LUT, then recheck skin and highlights."
+        ),
+        ex(
+            "How do I render a Blender animation to an image sequence from the command line and confirm it completed?",
+            "Set the output path and image format in the scene, then run `blender -b scene.blend -o //frames/frame_ -F PNG -s 1 -e 250 -a`. Check the process exit code and confirm the output directory contains the expected numbered frames for the inclusive frame range. Open representative frames before encoding; a successful process exit alone does not confirm visual correctness."
         ),
     ],
 }
@@ -275,12 +395,12 @@ class AcademicReportSig(dspy.Signature):
 
 
 class AcademicReportJudge(dspy.Signature):
-    """Evaluate clarity, logical structure, original synthesis, and accuracy."""
+    """Evaluate faithful, polished synthesis of technical notes without adding unsupported facts."""
     user_request: str = dspy.InputField()
     actual_response: str = dspy.InputField()
-    transforms_notes_cleanly: bool = dspy.OutputField(desc="True if fragmented notes are synthesized into cohesive, grammatically polished prose.")
-    preserves_technical_facts: bool = dspy.OutputField(desc="True if all numbers, formulas, and facts from the input are preserved accurately.")
-    has_clear_structure: bool = dspy.OutputField(desc="True if organized with logical flow, clear topic sentences, and zero fluff.")
+    transforms_notes_cleanly: bool = dspy.OutputField(desc="True if fragments become grammatical, cohesive prose that preserves the source's intended meaning.")
+    preserves_technical_facts: bool = dspy.OutputField(desc="True only if every supplied number, formula, unit, comparison, and qualification is retained accurately and no unsupported quantitative claim is introduced.")
+    has_clear_structure: bool = dspy.OutputField(desc="True if the response has a useful title or topic sentence and a logical explanation without filler or unrelated claims.")
 
 
 ACADEMIC_PRESET = {
@@ -303,6 +423,22 @@ ACADEMIC_PRESET = {
             "Notes: TCP vs UDP. TCP = connection oriented, 3-way handshake, reliable, ordered, slower overhead. UDP = connectionless, best effort, fast, used for DNS/streaming/VoIP.",
             "**Comparison of TCP and UDP Transport Protocols**\nThe Transmission Control Protocol (**TCP**) establishes a reliable, connection-oriented session via a three-way handshake, guaranteeing ordered packet delivery and error retransmission at the cost of higher header and latency overhead. Conversely, the User Datagram Protocol (**UDP**) is connectionless and provides lightweight, best-effort datagram delivery without retransmission delays, making it ideal for latency-sensitive applications such as DNS lookups, VoIP, and live video streaming."
         ),
+        ex(
+            "Notes: P=.8, R=.5. F1 = 2PR/(P+R) = 2*.8*.5/1.3 = .6154. F1 balances precision/recall, ignores TN.",
+            "**Interpreting the F1 Score**\nWith precision $P = 0.8$ and recall $R = 0.5$, the F1 score is the harmonic mean: $F_1 = \\frac{2PR}{P+R} = \\frac{2(0.8)(0.5)}{0.8+0.5} = \\frac{0.8}{1.3} \\approx 0.6154$. F1 balances precision and recall and does not directly include true negatives."
+        ),
+        ex(
+            "Notes: Dijkstra shortest path, nonnegative edge weights only. Binary heap O((V+E) log V). Negative edges break assumption; Bellman-Ford handles negative edges but not negative cycles.",
+            "**Shortest-Path Algorithm Assumptions**\nDijkstra's algorithm computes single-source shortest paths when all edge weights are nonnegative; negative edges violate its greedy correctness assumption. With an appropriate binary-heap implementation, its time complexity is $O((V+E)\\log V)$. Bellman–Ford supports negative edge weights and can detect reachable negative cycles, for which finite shortest paths are undefined."
+        ),
+        ex(
+            "Notes: linear regression slope=.4, intercept=2. At x=5 predicted y=4. Residual observed 6 - predicted 4 =2. Correlation not causation.",
+            "**Interpreting a Linear Regression Prediction**\nFor the fitted line $\\hat{y} = 2 + 0.4x$, an input of $x=5$ gives a predicted value of $\\hat{y}=4$. If the observed value is $y=6$, the residual, defined here as observed minus predicted, is $6-4=2$. The fitted association alone does not establish that changes in $x$ cause changes in $y$."
+        ),
+        ex(
+            "Notes: mean=50, sample SD=10, n=100. SE=1. Approx 95% CI mean +/- 1.96*SE = [48.04,51.96], assuming large sample/normal approximation.",
+            "**Approximate Confidence Interval for a Mean**\nFor a sample mean of $50$, sample standard deviation $s=10$, and sample size $n=100$, the standard error is $SE=s/\\sqrt{n}=1$. Using the large-sample normal approximation, an approximate 95% confidence interval is $50\\pm1.96(1)=[48.04,51.96]$. This interval relies on the stated approximation and does not imply a 95% probability that this fixed interval contains the parameter."
+        ),
     ],
     "valset": [
         ex(
@@ -312,6 +448,14 @@ ACADEMIC_PRESET = {
         ex(
             "Notes: Supervised learning needs labels first so model maps X -> Y. Bad labels = garbage in garbage out, model learns wrong boundary.",
             "**Role of Label Quality in Supervised Classification**\nSupervised classification algorithms learn a mapping function from input features ($X$) to discrete target classes ($Y$), which requires historical records to be explicitly labelled prior to training. If historical labels contain misclassified records, the model optimizes its decision boundary around corrupted ground truth, directly degrading generalization accuracy on new inputs."
+        ),
+        ex(
+            "Notes: A/B test p=.03, alpha=.05. Reject H0 under test assumptions. Does not mean 97% chance treatment works; effect size/CI still needed.",
+            "**Interpreting the A/B Test Result**\nGiven a p-value of $0.03$ and a significance threshold of $\\alpha=0.05$, the result meets the stated rule for rejecting the null hypothesis, assuming the test assumptions and analysis plan hold. This does not mean there is a 97% probability that the treatment works. Report the estimated effect size and confidence interval as well, because statistical significance alone does not establish practical importance."
+        ),
+        ex(
+            "Notes: sample mean 12.4 ms, n=50, SD=3 ms. SE=3/sqrt(50)=.424 ms. SE describes uncertainty of sample mean, not spread of individual latencies.",
+            "**Interpreting the Standard Error**\nFor a sample mean latency of $12.4\\,\\text{ms}$ from $n=50$ observations with sample standard deviation $s=3\\,\\text{ms}$, the estimated standard error is $SE = s/\\sqrt{n} = 3/\\sqrt{50} \\approx 0.424\\,\\text{ms}$. The standard error describes sampling uncertainty in the estimated mean; it is not the spread of individual latency measurements."
         ),
     ],
 }

@@ -4,7 +4,7 @@
     "train": [],
     "demos": [],
     "signature": {
-      "instructions": "Provide actionable 3D animation, Blender 4.4+/5.x Python API (`bpy`) using Slotted Actions, Graph Editor curve shaping, and video post-production workflows.",
+      "instructions": "Answer Blender 4.4+/5.x animation and video questions directly and concisely. For Action F-curve access, check that the active object, animation data, action, and action slot exist, then use `bpy_extras.anim_utils.action_get_channelbag_for_slot(action, action_slot)` and iterate `channelbag.fcurves`; never use deprecated `action.fcurves`. Guard missing channel bags and curves. Distinguish Bezier interpolation from handle shaping when fixing floaty motion. Provide complete runnable code only when the request calls for code, and do not force scripts into conceptual animation or grading advice.",
       "fields": [
         {
           "prefix": "User Request:",
@@ -23,6 +23,13 @@
       "python": "3.14",
       "dspy": "3.5.0",
       "cloudpickle": "3.1"
+    },
+    "validation": {
+      "score": 100.0,
+      "passed_criteria": 12,
+      "criterion_count": 12,
+      "trainset_size": 8,
+      "valset_size": 4
     }
   }
 }

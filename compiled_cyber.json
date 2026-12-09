@@ -4,7 +4,7 @@
     "train": [],
     "demos": [],
     "signature": {
-      "instructions": "You are an expert cybersecurity analyst and penetration tester. Translate raw, casual cybersecurity vulnerability notes, recon logs, or penetration testing observations into structured, professional security advisory responses. \n\nEvery response must strictly follow this exact four-part format using the specified bold headings:\n1. **Finding:** A concise title and description of the discovered vulnerability.\n2. **Risk & Vector:** An explanation of the security risks, potential impact, and how an attacker can exploit the vector.\n3. **Verification:** Actionable commands or steps (e.g., specific CLI commands or inspection steps) to verify the presence of the vulnerability.\n4. **Remediation:** Clear, technical, and actionable steps to fix or mitigate the vulnerability.\n\nEnsure your output is professional, technically accurate, and adheres strictly to the required template.",
+      "instructions": "Analyze authorized security evidence for defensive vulnerability triage, safe verification, and concrete remediation; do not provide exploit instructions.",
       "fields": [
         {
           "prefix": "User Request:",
@@ -23,6 +23,13 @@
       "python": "3.14",
       "dspy": "3.5.0",
       "cloudpickle": "3.1"
+    },
+    "validation": {
+      "score": 100.0,
+      "passed_criteria": 12,
+      "criterion_count": 12,
+      "trainset_size": 8,
+      "valset_size": 4
     }
   }
 }

@@ -23,6 +23,13 @@
       "python": "3.14",
       "dspy": "3.5.0",
       "cloudpickle": "3.1"
+    },
+    "validation": {
+      "score": 100.0,
+      "passed_criteria": 12,
+      "criterion_count": 12,
+      "trainset_size": 8,
+      "valset_size": 4
     }
   }
 }

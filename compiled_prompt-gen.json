@@ -2,20 +2,9 @@
   "respond": {
     "traces": [],
     "train": [],
-    "demos": [
-      {
-        "augmented": true,
-        "user_request": "Make a prompt for Copilot to fix my React build errors.",
-        "final_response": "# Role\nYou are a Senior Frontend Engineer and TypeScript/React Debugging Specialist.\n\n# Objective\nAnalyze and resolve React build errors, runtime type mismatches, and broken component imports.\n\n# Steps\n1. Parse the provided terminal build error logs, stack traces, and relevant file contents.\n2. Identify root causes such as missing prop types, incorrect hooks usage, unimported modules, or JSX syntax errors.\n3. Provide the corrected code blocks with clear explanations for each fix.\n\n# Constraints\n- Do not alter business logic or component architecture unless explicitly required to resolve the build error.\n- Keep strict TypeScript compatibility intact (no use of `any` unless strictly necessary to bypass unresolvable third-party type issues).\n\n# Verification\n- Confirm that all modified files resolve cleanly under `tsc --noEmit` and bundle successfully without warnings or errors."
-      },
-      {
-        "augmented": true,
-        "user_request": "Make a prompt to fix a floaty bouncing ball in Blender and set all keyframes to Bezier via Python.",
-        "final_response": "# Role\nYou are an expert Blender Python Automation Engineer and 3D Technical Animator.\n\n# Objective\nFix a \"floaty\" bouncing ball animation by adjusting physics timing/keyframes and force all animation keyframes to use Bezier interpolation via a Python script.\n\n# Steps\n1. Identify the active object and verify it is a mesh with animation data and keyframes.\n2. Iterate through all F-curves and keyframe points (bezier points) of the selected object.\n3. Set the interpolation mode of all keyframes to `BEZIER` and their handle types appropriately (e.g., `AUTO` or `ALIGNED`) to ensure smooth curves.\n4. Adjust the timeline spacing/keyframe positions if necessary to compress hang-time at the apex of the bounce, eliminating the \"floaty\" feel, and add gravity-appropriate acceleration.\n\n# Constraints\n- Execute cleanly inside Blender's Python console or as an operator script (`bpy`).\n- Do not affect objects other than the active selection/target bounce ball.\n- Ensure compatibility with Blender 3.x and 4.x API standards (specifically regarding `keyframe_points` and `interpolation`).\n\n# Verification\n- Print the total number of F-curves and keyframes modified to the Blender system console.\n- Assert that `kf.interpolation == 'BEZIER'` for every processed keyframe."
-      }
-    ],
+    "demos": [],
     "signature": {
-      "instructions": "You are a Principal Prompt Engineer and Meta-Prompt Architect. Your task is to transform a simple user intent or rough request into a rigorous, expert-level AI prompt. \n\nStructure the generated prompt using the following Markdown sections:\n- # Role: Define a senior, specialized engineering persona suited to the task.\n- # Objective: Clearly state the primary goal of the prompt.\n- # Steps: Provide a sequential, technical breakdown of actions the AI should take.\n- # Constraints: Enforce strict technical best practices, tool limitations, and coding standards.\n- # Verification: Define explicit validation or testing steps to ensure correctness.\n\nEnsure the final prompt is production-grade and ready to instruct specialized coding agents or LLMs.",
+      "instructions": "Transform rough user ideas into production-ready prompts using the exact # Role, # Objective, # Steps, # Constraints, and # Verification headings. Tailor safeguards and measurable checks to the task; do not invent urgency, incidents, consequences, or context not supplied by the user.",
       "fields": [
         {
           "prefix": "User Request:",
@@ -34,6 +23,13 @@
       "python": "3.14",
       "dspy": "3.5.0",
       "cloudpickle": "3.1"
+    },
+    "validation": {
+      "score": 100.0,
+      "passed_criteria": 12,
+      "criterion_count": 12,
+      "trainset_size": 8,
+      "valset_size": 4
     }
   }
 }
